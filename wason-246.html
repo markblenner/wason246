@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 2-4-6 Problem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<script>
+/* ============================================================
+   INSTRUCTOR SETTINGS — edit these, then upload the file.
+   ============================================================ */
+const CONFIG = {
+  course: "CHEG800: Research Design",          // shown in the header and stored with each submission
+  activityId: "w246-2026",            // change for each new run so old browser progress isn't reused
+  submitUrl: "",                      // paste your Google Apps Script web-app URL here (see SETUP.md); leave "" to use codes only
+  askIdentity: true,                  // ask for name + email at the start
+  maxAnnouncements: 3,                // how many times a student may announce a rule
+  minReflectionChars: 25,             // minimum length for each reflection answer
+  showCode: true,                     // show a submission code to paste into Canvas (recommended even with submitUrl)
+  canvasInstruction: "Copy this code and paste it into the Canvas assignment as your text-entry submission.",
+  reflections: [
+    "What was your first hypothesis? Name one triple that could have shown it was wrong, and say whether you tested anything like it.",
+    "Look back at your notebook. Which tests taught you the most, and why? Were they the ones you expected to pass or the ones you expected to fail?",
+    "Take a hypothesis from your own research (or a paper you have read). Rewrite it so it is falsifiable, and describe one experiment, with its controls, whose result could prove it wrong."
+  ]
+};
+</script>
+<style>
+/*
+VOICE: a calm, careful lab notebook; serious but friendly, nothing gamified.
+IDEA: the page behaves like a bound research notebook on graph paper, every test an entry.
+PICTURE: the given triple 2 · 4 · 6 set huge with its "fits" stamp; each entry gets a tiny plot of its three numbers.
+COLOUR and TYPE: white paper, deep ink navy, a blue pen for YES, red pencil for NO; Archivo for figures, Atkinson Hyperlegible for reading.
+LAYOUT: one column for reading screens; the lab splits test bench | notebook above 900px, stacks below.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0e1320);--ink:light-dark(#14213d,#e6ebf5);--muted:light-dark(#56607a,#9aa5bd);
+  --card:light-dark(#f2f5fb,#161d2e);--line:light-dark(#dde4f1,#232d45);--grid:light-dark(#e9eef8,#182036);
+  --blue:light-dark(#1f4fd1,#86a6ff);--blue-bg:light-dark(#e6edff,#1a2750);
+  --red:light-dark(#cf3029,#ff8178);--red-bg:light-dark(#fde9e7,#3d1a1a);
+  --amber:light-dark(#8a5a00,#f3c461);--amber-bg:light-dark(#fff4d6,#3a2c0c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Archivo,system-ui,sans-serif}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;text-wrap:balance;font-weight:800}
+h2{font-size:26px;line-height:1.15;margin:0 0 10px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px max(5vw,16px);border-bottom:1px solid var(--line)}
+.top b{font-family:Archivo;font-size:16px}.top span{color:var(--muted);font-size:14px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.hidden{display:none!important}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.given{background:var(--card);border-radius:18px;padding:clamp(22px,4vw,40px);text-align:center;position:relative;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
+.given .num{font-size:clamp(56px,11vw,120px);font-weight:800;letter-spacing:-.02em;line-height:1}
+.given .num i{font-style:normal;color:var(--muted);font-weight:500;padding:0 .12em}
+.stamp{display:inline-block;margin-top:16px;padding:6px 16px;border:3px solid var(--blue);color:var(--blue);border-radius:8px;font:800 18px Archivo;transform:rotate(-3deg)}
+.stamp.no{border-color:var(--red);color:var(--red)}
+.rules{padding-left:1.2em;margin:0 0 16px}.rules li{margin-bottom:6px}
+label{display:block;font-weight:700;font-size:15px;margin:0 0 6px}
+input[type=text],input[type=email],input[type=number],textarea{width:100%;font:16px/1.4 "Atkinson Hyperlegible",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{resize:vertical;min-height:72px}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.field{margin-bottom:14px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+button{font:700 16px Archivo,sans-serif;min-height:44px;padding:10px 20px;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button.danger{background:transparent;color:var(--red);border-color:var(--red)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.err{color:var(--red);font-size:15px;min-height:1.4em;margin:6px 0 0}
+/* lab */
+.lab{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.bench{background:var(--card);border-radius:16px;padding:20px;position:sticky;top:16px}
+.triple{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.triple input{font:800 28px Archivo,sans-serif;text-align:center;min-height:64px;padding:6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{background:var(--bg);color:var(--ink);border-color:var(--line);font-weight:700}
+.seg button[aria-pressed=true].y{background:var(--blue-bg);border-color:var(--blue);color:var(--blue)}
+.seg button[aria-pressed=true].n{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+.mini{font-size:14px;color:var(--muted);margin:4px 0 0}
+.result{margin-top:14px;padding:14px;border-radius:12px;font-size:16px}
+.result.y{background:var(--blue-bg)}.result.n{background:var(--red-bg)}
+.result strong{font-family:Archivo}
+.book{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.book header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--line)}
+.entries{background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px;padding:8px 0;max-height:70vh;overflow-y:auto}
+.entry{display:grid;grid-template-columns:2.4em minmax(0,auto) 64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px dashed var(--line);background:color-mix(in srgb,var(--bg) 82%,transparent)}
+.entry .idx{color:var(--muted);font:700 14px Archivo;text-align:right}
+.entry .t{font:800 22px Archivo;white-space:nowrap}
+.entry .h{font-style:italic;font-size:15px;color:var(--muted);overflow-wrap:anywhere}
+.entry .h b{font-style:normal;color:var(--ink)}
+.tag{font:800 14px Archivo;padding:3px 10px;border-radius:6px;white-space:nowrap;text-align:center}
+.tag.y{color:var(--blue);border:2px solid var(--blue)}.tag.n{color:var(--red);border:2px solid var(--red)}
+.surp{display:block;font:700 12px Archivo;color:var(--amber);margin-top:3px;text-align:center}
+.empty{padding:28px 18px;color:var(--muted)}
+.actions{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+/* announce */
+.panel{background:var(--card);border-radius:16px;padding:clamp(18px,3vw,32px);margin-top:20px}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:14px 0}
+.check{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}
+.check .num{font-size:24px;font-weight:800;margin-bottom:8px;white-space:nowrap}
+/* debrief */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0 28px}
+.stat{background:var(--card);border-radius:14px;padding:16px}
+.stat .num{font-size:clamp(30px,5vw,40px);font-weight:800;line-height:1}
+.stat div:last-child{font-size:14px;color:var(--muted);margin-top:6px}
+.callout{border-left:4px solid var(--blue);padding:4px 0 4px 16px;margin:18px 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.codebox{font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;min-height:110px;word-break:break-all}
+.ok{color:var(--blue);font-weight:700}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin:8px 0}
+@media(max-width:900px){.lab,.hero,.two{grid-template-columns:minmax(0,1fr)}.bench{position:static}.entries{max-height:none}}
+@media(max-width:600px){.row2{grid-template-columns:minmax(0,1fr)}
+  .entry{grid-template-columns:2em minmax(0,1fr) auto;row-gap:4px}.entry svg{display:none}.entry .h{grid-column:2/4}}
+@media(prefers-reduced-motion:no-preference){.entry.new{animation:drop .35s ease-out}@keyframes drop{from{opacity:0;transform:translateY(-6px)}}}
+</style>
+</head>
+<body>
+<div class="top"><b>The 2-4-6 Problem</b><span id="courseLabel"></span></div>
+
+<!-- ================= INTRO ================= -->
+<section id="intro" class="band">
+  <div class="hero">
+    <div>
+      <h1>Find the rule behind three numbers</h1>
+      <p>I have a rule in mind that sorts triples of numbers into those that fit and those that don't. The triple <b>2, 4, 6</b> fits it. Your job is to work out the rule.</p>
+      <ul class="rules">
+        <li>Propose any three numbers. You'll be told whether they fit the rule.</li>
+        <li>Before each test, write your current best guess at the rule and predict the answer.</li>
+        <li>Any real numbers are allowed: negatives, zero, decimals.</li>
+        <li>There's no limit on tests and no penalty for running many.</li>
+        <li>When you're confident, announce the rule. You get <span id="maxAnn">3</span> announcements.</li>
+      </ul>
+      <form id="startForm" novalidate>
+        <div id="identity" class="row2">
+          <div class="field"><label for="nm">Your name</label><input id="nm" type="text" autocomplete="name"></div>
+          <div class="field"><label for="em">University email</label><input id="em" type="email" autocomplete="email"></div>
+        </div>
+        <div class="btns"><button type="submit">Start the task</button></div>
+        <p class="err" id="startErr" role="alert"></p>
+      </form>
+    </div>
+    <div class="given" aria-label="Given example: 2, 4, 6 fits the rule">
+      <div class="num">2<i>·</i>4<i>·</i>6</div>
+      <span class="stamp">FITS THE RULE</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LAB ================= -->
+<section id="lab" class="band hidden">
+  <div class="lab">
+    <form class="bench" id="testForm" novalidate>
+      <h2>Run a test</h2>
+      <div class="field">
+        <label for="hyp">My current hypothesis about the rule</label>
+        <textarea id="hyp" rows="2" placeholder="e.g. what you think the rule is right now"></textarea>
+      </div>
+      <label id="tripLbl">Numbers to test</label>
+      <div class="triple" role="group" aria-labelledby="tripLbl">
+        <input id="n1" type="number" step="any" aria-label="First number">
+        <input id="n2" type="number" step="any" aria-label="Second number">
+        <input id="n3" type="number" step="any" aria-label="Third number">
+      </div>
+      <label id="predLbl">If my hypothesis is right, this triple will…</label>
+      <div class="seg" role="group" aria-labelledby="predLbl">
+        <button type="button" class="y" data-p="Y" aria-pressed="false">Fit the rule</button>
+        <button type="button" class="n" data-p="N" aria-pressed="false">Not fit</button>
+      </div>
+      <div class="btns"><button type="submit" style="flex:1">Test these numbers</button></div>
+      <p class="err" id="testErr" role="alert"></p>
+      <div id="lastResult" aria-live="polite"></div>
+      <div class="actions">
+        <div class="btns">
+          <button type="button" class="ghost" id="annBtn">I know the rule</button>
+          <button type="button" class="danger" id="giveBtn">Give up</button>
+        </div>
+        <p class="mini" id="annLeft"></p>
+        <div id="giveConfirm" class="hidden">
+          <p class="mini">Giving up ends the task and reveals the rule. Sure?</p>
+          <div class="btns"><button type="button" class="danger" id="giveYes">Yes, show me</button><button type="button" class="ghost" id="giveNo">Keep going</button></div>
+        </div>
+      </div>
+    </form>
+    <div>
+      <div class="book">
+        <header><h3>Lab notebook</h3><span class="mini" id="count"></span></header>
+        <div class="entries" id="entries"></div>
+      </div>
+      <div id="annPanel" class="panel hidden">
+        <h2>Announce the rule</h2>
+        <form id="annForm" novalidate>
+          <div class="field"><label for="ruleTxt">State the rule in words</label><textarea id="ruleTxt" rows="2"></textarea></div>
+          <p>To check it, apply <b>your</b> rule to each triple below. If your rule sorts all of them correctly, you've found it.</p>
+          <div class="checks" id="checks"></div>
+          <div class="btns"><button type="submit">Check my rule</button><button type="button" class="ghost" id="annCancel">Back to testing</button></div>
+          <p class="err" id="annErr" role="alert"></p>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DEBRIEF ================= -->
+<section id="debrief" class="band hidden">
+  <h1 id="dTitle"></h1>
+  <p id="dLead"></p>
+  <div class="stats" id="stats"></div>
+  <div class="two">
+    <div>
+      <h2>Why this problem is hard</h2>
+      <p>Most people notice that 2, 4, 6 goes up by two, or is all even, and form a hypothesis like “add 2 each time.” Then they test triples that fit it, such as 8, 10, 12 or 20, 22, 24. Every answer comes back <b>yes</b>, and each yes feels like more evidence.</p>
+      <p>But those tests could never tell “add 2” apart from “any increasing numbers.” Both rules predict yes for every one of them. A hypothesis that sits inside the true rule can only be exposed by a test it says will <b>fail</b>, such as 1, 2, 50. When that comes back yes, the hypothesis is wrong.</p>
+      <p>In Peter Wason's original 1960 study, only 6 of 29 participants announced the correct rule on their first attempt.</p>
+      <div class="callout"><p><b>A useful nuance.</b> Testing cases you expect to fit isn't irrational in general; it's often efficient (Klayman &amp; Ha, 1987). It fails when your hypothesis is narrower than the truth, because then no confirming test can reveal the gap. The habit to build is asking: <i>what result would prove me wrong, and have I looked for it?</i></p></div>
+      <h2>What this means for research design</h2>
+      <p>A falsifiable hypothesis says what you would observe if it were false. “Overexpressing gene X raises product titer” is testable only if you also run the experiments that could embarrass it: the empty-vector control, a catalytically dead version of X, a second strain background, a dose series. Strains that look good with X added mostly re-run 8, 10, 12.</p>
+    </div>
+    <div>
+      <h2>Your notebook</h2>
+      <div class="legend"><span><span class="tag y">YES</span> fit the rule</span><span><span class="tag n">NO</span> didn't fit</span><span style="color:var(--amber);font-weight:700">Surprise</span><span>= answer differed from your prediction</span></div>
+      <div class="book"><div class="entries" id="dEntries" style="max-height:520px"></div></div>
+      <div id="dAnn" style="margin-top:16px"></div>
+    </div>
+  </div>
+  <div class="panel" id="reflectPanel">
+    <h2>Reflect and submit</h2>
+    <form id="reflForm" novalidate>
+      <div id="reflFields"></div>
+      <div class="btns"><button type="submit" id="submitBtn">Submit</button></div>
+      <p class="err" id="reflErr" role="alert"></p>
+    </form>
+  </div>
+  <div class="panel hidden" id="donePanel">
+    <h2>Submitted</h2>
+    <p id="sendStatus" aria-live="polite"></p>
+    <div id="codeWrap">
+      <p id="codeInstr"></p>
+      <textarea class="codebox" id="code" readonly aria-label="Submission code"></textarea>
+      <div class="btns"><button type="button" id="copyBtn">Copy code</button></div>
+      <p class="mini" id="copyMsg" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fits = (a,b,c) => a < b && b < c;
+const KEY = 'w246:' + CONFIG.activityId;
+const CHECKS = [[3,5,7],[1,2,10],[8,6,4],[-5,0,12],[4,4,4],[1.5,2,9.75],[2,9,5],[10,20,30]];
+const fmt = n => { const s = String(n); return s.length > 9 ? Number(n).toPrecision(6).replace(/\.?0+$/,'') : s; };
+
+let S = load() || {phase:'intro', name:'', email:'', started:null, finished:null, tests:[], ann:[], refl:[], gaveUp:false, solved:false, code:'', sent:''};
+let pred = null, checkOrder = [], checkAns = {};
+
+function load(){ try{ if(location.hash==='#reset'){ localStorage.removeItem(KEY); history.replaceState(null,'',location.pathname); return null; } return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+const secs = () => S.started ? Math.round((Date.now()-S.started)/1000) : 0;
+
+$('courseLabel').textContent = CONFIG.course;
+$('maxAnn').textContent = CONFIG.maxAnnouncements;
+if(!CONFIG.askIdentity) $('identity').classList.add('hidden');
+$('nm').value = S.name; $('em').value = S.email;
+
+function show(phase){
+  S.phase = phase; save();
+  ['intro','lab','debrief'].forEach(p => $(p).classList.toggle('hidden', p !== phase));
+  if(phase==='lab') renderLab();
+  if(phase==='debrief') renderDebrief();
+  window.scrollTo(0,0);
+}
+
+/* ---------- intro ---------- */
+$('startForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const n = $('nm').value.trim(), m = $('em').value.trim();
+  if(CONFIG.askIdentity && (!n || !/^\S+@\S+\.\S+$/.test(m))){ $('startErr').textContent = 'Please enter your name and a valid email.'; return; }
+  S.name = n; S.email = m; S.started = S.started || Date.now();
+  show('lab');
+});
+
+/* ---------- lab ---------- */
+function spark(a,b,c){
+  const v=[a,b,c], lo=Math.min(...v), hi=Math.max(...v);
+  const y = x => hi===lo ? 14 : 24 - (x-lo)/(hi-lo)*20;
+  const pts = v.map((x,i)=>[8+i*24, y(x)]);
+  return `<svg width="64" height="28" viewBox="0 0 64 28" aria-hidden="true"><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="2"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="currentColor"/>`).join('')}</svg>`;
+}
+function entryHTML(t,i,isNew){
+  const surprise = t.p !== t.r;
+  const prev = i>0 ? S.tests[i-1].h : null;
+  const changed = i===0 || norm(t.h)!==norm(prev);
+  return `<div class="entry${isNew?' new':''}">
+    <span class="idx">${i+1}</span>
+    <span class="t">${esc(fmt(t.a))}, ${esc(fmt(t.b))}, ${esc(fmt(t.c))}</span>
+    ${spark(t.a,t.b,t.c)}
+    <span class="h">${changed?'<b>New hypothesis:</b> ':''}${esc(t.h)} · predicted ${t.p==='Y'?'fit':'no fit'}</span>
+    <span><span class="tag ${t.r==='Y'?'y':'n'}">${t.r==='Y'?'YES':'NO'}</span>${surprise?'<span class="surp">Surprise</span>':''}</span>
+  </div>`;
+}
+const norm = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+function renderEntries(el, newest){
+  el.innerHTML = S.tests.length
+    ? S.tests.map((t,i)=>({t,i})).reverse().map(({t,i})=>entryHTML(t,i,newest && i===S.tests.length-1)).join('')
+    : '<div class="empty">No tests yet. Your first entry will appear here.</div>';
+}
+function renderLab(newest){
+  renderEntries($('entries'), newest);
+  $('count').textContent = S.tests.length + (S.tests.length===1?' test':' tests');
+  const left = CONFIG.maxAnnouncements - S.ann.length;
+  $('annLeft').textContent = `${left} announcement${left===1?'':'s'} left.`;
+  if(!$('hyp').value && S.tests.length) $('hyp').value = S.tests[S.tests.length-1].h;
+}
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+  pred = b.dataset.p;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', String(x===b)));
+}));
+$('testForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const h = $('hyp').value.trim();
+  const raw = ['n1','n2','n3'].map(id => $(id).value.trim());
+  const nums = raw.map(Number);
+  const err = $('testErr');
+  if(!h){ err.textContent = 'Write down your current hypothesis first, even if it is a rough guess.'; $('hyp').focus(); return; }
+  if(raw.some(r => r==='') || nums.some(n => !Number.isFinite(n))){ err.textContent = 'Enter three numbers.'; return; }
+  if(!pred){ err.textContent = 'Predict the answer before you test.'; return; }
+  err.textContent = '';
+  const [a,b,c] = nums, r = fits(a,b,c) ? 'Y' : 'N';
+  S.tests.push({a,b,c,h,p:pred,r,t:secs()}); save();
+  const surprise = pred !== r;
+  $('lastResult').innerHTML = `<div class="result ${r==='Y'?'y':'n'}"><strong>${esc(fmt(a))}, ${esc(fmt(b))}, ${esc(fmt(c))} ${r==='Y'?'fits the rule.':'does not fit the rule.'}</strong>${surprise?' That is not what you predicted.':''}</div>`;
+  ['n1','n2','n3'].forEach(id => $(id).value=''); pred = null;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed','false'));
+  renderLab(true); $('n1').focus();
+});
+
+/* ---------- announce ---------- */
+function openAnnounce(){
+  checkOrder = CHECKS.map(x=>x).sort(()=>Math.random()-.5); checkAns = {};
+  $('checks').innerHTML = checkOrder.map((t,i)=>`<div class="check"><div class="num">${t.map(fmt).join(', ')}</div>
+    <div class="seg" role="group" aria-label="By my rule, ${t.join(', ')}"><button type="button" class="y" data-i="${i}" data-v="Y" aria-pressed="false">Fits</button><button type="button" class="n" data-i="${i}" data-v="N" aria-pressed="false">Doesn't</button></div></div>`).join('');
+  $('checks').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    checkAns[b.dataset.i] = b.dataset.v;
+    b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x===b)));
+  }));
+  $('ruleTxt').value = $('hyp').value; $('annErr').textContent = '';
+  $('annPanel').classList.remove('hidden'); $('annPanel').scrollIntoView({behavior:'smooth'}); $('ruleTxt').focus();
+}
+$('annBtn').addEventListener('click', openAnnounce);
+$('annCancel').addEventListener('click', () => $('annPanel').classList.add('hidden'));
+$('annForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const rule = $('ruleTxt').value.trim();
+  if(!rule){ $('annErr').textContent = 'State your rule in words.'; return; }
+  if(Object.keys(checkAns).length < checkOrder.length){ $('annErr').textContent = 'Sort every triple using your rule.'; return; }
+  const k = checkOrder.filter((t,i) => (fits(...t)?'Y':'N') === checkAns[i]).length;
+  const pass = k === checkOrder.length;
+  S.ann.push({rule, k, n:checkOrder.length, pass, t:secs(), after:S.tests.length}); save();
+  $('annPanel').classList.add('hidden');
+  if(pass){ S.solved = true; finish(); return; }
+  if(S.ann.length >= CONFIG.maxAnnouncements){ finish(); return; }
+  const left = CONFIG.maxAnnouncements - S.ann.length;
+  $('lastResult').innerHTML = `<div class="result n"><strong>That isn't the rule.</strong> Your rule sorts some triples differently from mine. Keep testing. ${left} announcement${left===1?'':'s'} left.</div>`;
+  renderLab();
+});
+$('giveBtn').addEventListener('click', () => $('giveConfirm').classList.remove('hidden'));
+$('giveNo').addEventListener('click', () => $('giveConfirm').classList.add('hidden'));
+$('giveYes').addEventListener('click', () => { S.gaveUp = true; finish(); });
+function finish(){ S.finished = Date.now(); show('debrief'); }
+
+/* ---------- metrics (same logic as the instructor dashboard) ---------- */
+function metrics(){
+  const T = S.tests;
+  let rev = 0; T.forEach((t,i)=>{ if(i>0 && norm(t.h)!==norm(T[i-1].h)) rev++; });
+  const neg = T.filter(t=>t.p==='N').length;
+  return {n:T.length, neg, pos:T.length-neg, surprise:T.filter(t=>t.p!==t.r).length, noAns:T.filter(t=>t.r==='N').length, rev,
+    firstPass: S.ann.length>0 && S.ann[0].pass, nAnn:S.ann.length};
+}
+
+/* ---------- debrief ---------- */
+function renderDebrief(){
+  const m = metrics();
+  $('dTitle').textContent = S.solved ? 'You found it: any three numbers in increasing order' : 'The rule was: any three numbers in increasing order';
+  let lead;
+  if(m.n===0) lead = 'You announced without testing anything. Every test is a chance to be proved wrong; skipping them means you never gave your idea that chance.';
+  else if(m.neg===0) lead = `Every one of your ${m.n} tests was one you expected to fit. Tests like that can confirm a hunch but can't reveal that the real rule is broader than you think.`;
+  else if(S.solved) lead = `${m.neg} of your ${m.n} tests were ones you expected to fail. Those are the tests that can expose a hypothesis that's too narrow, and they're usually how this rule gets found.`;
+  else lead = `You ran ${m.neg} test${m.neg===1?'':'s'} you expected to fail, out of ${m.n}. Look at your surprises below: each one was your hypothesis being contradicted.`;
+  $('dLead').textContent = lead;
+  const stat = (v,l) => `<div class="stat"><div class="num">${v}</div><div>${l}</div></div>`;
+  $('stats').innerHTML = stat(m.n,'tests run') + stat(m.neg,'tests you expected to fail') + stat(m.surprise,'surprises') + stat(m.rev,'times you revised your hypothesis') + stat(m.nAnn,'announcements');
+  renderEntries($('dEntries'));
+  $('dAnn').innerHTML = S.ann.length ? '<h3>Your announcements</h3>' + S.ann.map((a,i)=>`<p><b>${i+1}.</b> “${esc(a.rule)}” after ${a.after} test${a.after===1?'':'s'}: <span class="${a.pass?'ok':''}" style="${a.pass?'':'color:var(--red);font-weight:700'}">${a.pass?'correct':`incorrect (${a.k} of ${a.n} sorted right)`}</span></p>`).join('') : '';
+  $('reflFields').innerHTML = CONFIG.reflections.map((q,i)=>`<div class="field"><label for="r${i}">${i+1}. ${esc(q)}</label><textarea id="r${i}" rows="4"></textarea></div>`).join('');
+  CONFIG.reflections.forEach((q,i) => { const el=$('r'+i); el.value = S.refl[i]||''; el.addEventListener('input', () => { S.refl[i]=el.value; save(); }); });
+  if(S.code) showDone();
+}
+
+/* ---------- submit ---------- */
+function hash(s){ let h=0x811c9dc5; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193); } return (h>>>0).toString(16).padStart(8,'0'); }
+function b64(s){ const b=new TextEncoder().encode(s); let bin=''; for(const x of b) bin+=String.fromCharCode(x); return btoa(bin); }
+$('reflForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const answers = CONFIG.reflections.map((q,i)=>$('r'+i).value.trim());
+  if(answers.some(a => a.length < CONFIG.minReflectionChars)){ $('reflErr').textContent = `Please answer each question (at least ${CONFIG.minReflectionChars} characters).`; return; }
+  $('reflErr').textContent = ''; S.refl = answers;
+  const payload = {v:1, course:CONFIG.course, activity:CONFIG.activityId, name:S.name, email:S.email,
+    started:new Date(S.started).toISOString(), finished:new Date(S.finished||Date.now()).toISOString(),
+    secs:Math.round(((S.finished||Date.now())-S.started)/1000), solved:S.solved, gaveUp:S.gaveUp,
+    tests:S.tests, ann:S.ann, refl:answers, prompts:CONFIG.reflections};
+  const json = JSON.stringify(payload);
+  S.code = 'W246.' + b64(json) + '.' + hash(json);
+  S.sent = CONFIG.submitUrl ? 'sending' : 'none'; save();
+  showDone();
+  if(CONFIG.submitUrl){
+    fetch(CONFIG.submitUrl, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:json})
+      .then(() => { S.sent='sent'; save(); showDone(); })
+      .catch(() => { S.sent='failed'; save(); showDone(); });
+  }
+});
+function showDone(){
+  $('reflectPanel').classList.add('hidden'); $('donePanel').classList.remove('hidden');
+  const st = {sending:'Sending your results to your instructor…', sent:'<span class="ok">Your results were sent to your instructor.</span>', failed:'Your results could not be sent automatically. Please submit the code below.', none:''}[S.sent] || '';
+  $('sendStatus').innerHTML = st;
+  const needCode = CONFIG.showCode || S.sent==='failed';
+  $('codeWrap').classList.toggle('hidden', !needCode);
+  $('codeInstr').textContent = CONFIG.canvasInstruction;
+  $('code').value = S.code;
+}
+$('copyBtn').addEventListener('click', async () => {
+  const ta = $('code');
+  try{ await navigator.clipboard.writeText(ta.value); $('copyMsg').textContent = 'Copied.'; }
+  catch(e){ ta.focus(); ta.select(); $('copyMsg').textContent = 'Press Ctrl+C (or ⌘C) to copy the selected code.'; }
+});
+$('code').addEventListener('focus', e => e.target.select());
+
+show(S.phase || 'intro');
+}
+</script>
+</body>
+</html>
